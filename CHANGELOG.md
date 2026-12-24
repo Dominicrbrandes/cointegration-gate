@@ -3,6 +3,25 @@
 `config.yaml` asks that no value be changed after the first run without recording
 the change here. This file is that record.
 
+## 2026-12-23 - v1.2: new title, fold-by-fold gate, next-open DSR, corrections
+
+**No `config.yaml` value changed and no existing table value changed.**
+
+- The title changes to "Cointegration and execution timing in pairs trading:
+  walk-forward evidence from seven U.S.-listed pairs".
+- New Section 4.11 applies the cointegration gate fold by fold.
+- Table 7 gains a fixed-ratio row and Table 8 gains two next-open rows.
+- Corrects the description of the fill-timing gap, the next-open significance,
+  the cost rankings, the orientation-rule history, and several smaller errors of
+  wording and labeling.
+- `scripts/review_checks.py` produces the new numbers.
+- `requirements-lock.txt` now pins `arch==7.2.0` and
+  `pandas_market_calendars==5.4.0`. arch 9.0.0 chooses the Phillips-Ouliaris
+  bandwidth differently, which changes some p-values but not which pairs pass in
+  Table 1.
+
+This version supersedes v1.1.
+
 ## 2026-11-09 - v1.1: the same-close headline is an upper bound; cuts and factual fixes
 
 **No `config.yaml` value changed, stages 1 to 5 were not re-run, and no result

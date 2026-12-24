@@ -51,12 +51,13 @@ def render_per_fold_sharpe_panel(stage4: dict, out_path: Path) -> None:
         ax.axhline(composite, color="black", lw=0.8, ls="--",
                    label=f"composite = {composite:.2f}")
         ax.set_xticks(idx)
-        ax.set_xticklabels([str(i) for i in idx], fontsize=7)
-        ax.set_xlabel("walk-forward fold")
+        ax.set_xticklabels([str(i) for i in idx], fontsize=9)
+        ax.set_xlabel("walk-forward fold", fontsize=11)
+        ax.tick_params(axis="y", labelsize=10)
         ax.set_title(f"Panel {panel}. {_display(pid)}", loc="left")
         ax.legend(loc="upper right")
 
-    axes[0].set_ylabel("per-fold OOS Sharpe (net, 3 bps)")
+    axes[0].set_ylabel("per-fold OOS Sharpe (net, 3 bps)", fontsize=11)
     fig.tight_layout()
     fig.savefig(out_path)
     plt.close(fig)
@@ -76,14 +77,15 @@ def render_per_fold_beta_panel(stage4: dict, out_path: Path) -> None:
         ax.plot(idx, b, marker="o", color=PALETTE["ink"], lw=1.1, markersize=3.5)
         ax.axhline(1.0, color=PALETTE["muted"], lw=0.7, ls=":")
         ax.set_xticks(idx)
-        ax.set_xticklabels([str(i) for i in idx], fontsize=7)
-        ax.set_xlabel("walk-forward fold")
+        ax.set_xticklabels([str(i) for i in idx], fontsize=9)
+        ax.set_xlabel("walk-forward fold", fontsize=11)
+        ax.tick_params(axis="y", labelsize=10)
         ax.set_title(f"Panel {panel}. {_display(pid)}", loc="left")
 
     # Identical y-axis on both - the whole point of the contrast.
     for ax in axes:
         ax.set_ylim(0.18, 1.10)
-    axes[0].set_ylabel("canonical hedge ratio β")
+    axes[0].set_ylabel("canonical hedge ratio β", fontsize=11)
     fig.tight_layout()
     fig.savefig(out_path)
     plt.close(fig)

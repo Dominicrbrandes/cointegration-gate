@@ -64,7 +64,7 @@ def pandoc_cmd(out_path: Path) -> list[str]:
         "-V", (r"header-includes=\usepackage{fancyhdr}\pagestyle{fancy}"
                r"\fancyhf{}\renewcommand{\headrulewidth}{0pt}"
                r"\fancyhead[L]{\footnotesize Brandes}"
-               r"\fancyhead[R]{\footnotesize A cointegration gate is useful but not sufficient}"
+               r"\fancyhead[R]{\footnotesize Cointegration and execution timing in pairs trading}"
                r"\fancyfoot[C]{\thepage}"),
     ]
 

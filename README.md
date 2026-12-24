@@ -1,6 +1,6 @@
-# A Cointegration Gate Is Useful but Not Sufficient
+# Cointegration and Execution Timing in Pairs Trading
 
-Code for the paper *A Cointegration Gate Is Useful but Not Sufficient: Walk-Forward Evidence from Seven U.S.-Listed Pairs* ([SSRN](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7204658)), a cointegration-based statistical-arbitrage study across a pre-specified universe of economically-linked U.S. equity pairs.
+Code for the paper *Cointegration and Execution Timing in Pairs Trading: Walk-Forward Evidence from Seven U.S.-Listed Pairs* ([SSRN](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7204658)), a cointegration-based statistical-arbitrage study across a pre-specified universe of economically-linked U.S. equity pairs.
 
 **Author:** Dominic Brandes
 
@@ -18,7 +18,7 @@ Among a pre-specified set of economically-linked U.S. equity pairs, which exhibi
 | KO / PEP | Beverages | Classic textbook pair; same demand drivers | Often fails in modern data - instructive |
 | HD / LOW | Home improvement | Duopoly, same housing / consumer cycle | Borderline |
 | GLD / GDX | Gold vs gold miners | Miners are levered gold exposure | Loose, unstable beta - interesting borderline |
-| **SPY / QQQ** | **Negative control** | Both broad equity beta; QQQ is a tech-tilted, higher-beta subset; log-spread trends | **Should fail all tests** |
+| **SPY / QQQ** | **Negative control** | Both broad equity beta; QQQ is a tech-tilted, higher-beta fund that overlaps SPY; log-spread trends | **Should fail all tests** |
 
 ## Reproducibility
 
@@ -28,7 +28,7 @@ Among a pre-specified set of economically-linked U.S. equity pairs, which exhibi
 
 ### Data snapshot
 
-**The price data is not included in this repository.** It was downloaded from Yahoo Finance through `yfinance`, whose terms do not allow redistributing it. The loaders in `src/data.py` download any price or volume series missing from `data/raw/` or `data/volumes/` on first run, and `scripts/fetch_open_ratio.py` rebuilds `data/raw_open/`. A fresh download will not reproduce the hashes below exactly: Yahoo restates adjusted closes after every later dividend or split, which is the backward-adjustment issue discussed in Section 5 of the paper. Expect small differences from the published numbers for that reason.
+**The price data is not included in this repository.** It was downloaded from Yahoo Finance through `yfinance`, whose terms do not allow redistributing it. The loaders in `src/data.py` download any price or volume series missing from `data/raw/` or `data/volumes/` on first run, and `scripts/fetch_open_ratio.py` rebuilds `data/raw_open/`. A fresh download will not reproduce the hashes below exactly: Yahoo restates adjusted closes after every later dividend or split, which is the backward-adjustment issue discussed in Section 5 of the paper. A fresh download also runs to the current date, so its numbers will differ from the published ones.
 
 The study runs from the cached parquet snapshot stamped `2026-05-30`. The snapshot is fixed. SHA-256 over the fourteen `data/raw` files concatenated in sorted filename order is
 
@@ -57,7 +57,7 @@ The rolling 126-bar Engle-Granger p-value fraction is reported as a stability **
 ## Repo layout
 
 ```
-pairs-stat-arb/
+cointegration-gate/
   config.yaml            # all pre-specified choices
   requirements.txt
   src/
@@ -132,6 +132,7 @@ python scripts/make_paper_figures.py # cross-section figures for the paper
 
 python scripts/closing_print_noise.py  # closing-price noise (Sec 4.10)
 python scripts/window_sensitivity.py   # walk-forward block sizes (Sec 4.8)
+python scripts/review_checks.py        # v1.2 checks (Sec 3.5, 4.10, 4.11, 5)
 
 python scripts/render_paper.py       # markdown -> PDF
 ```
