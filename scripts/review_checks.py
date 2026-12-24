@@ -38,7 +38,7 @@ from src.config_io import load_config  # noqa: E402
 from src.data import load_universe  # noqa: E402
 from src.signals import generate_positions, rolling_zscore  # noqa: E402
 
-TRAIN, TEST, FOLDS, STOP = 504, 126, 20, 3.5
+TRAIN, TEST, STOP = 504, 126, 3.5
 CELLS = list(product((1.5, 2.0, 2.5), (15, 20, 30, 40)))
 HALF = 3.0 / 2 / 1e4                      # half of the 3 bps round trip
 FILLS = ("same_close", "next_open", "next_close")
@@ -46,6 +46,32 @@ FILLS = ("same_close", "next_open", "next_close")
 
 def sr(x) -> float:
     return float(np.mean(x) / np.std(x, ddof=1) * 252 ** 0.5)
+
+
+def load_folds(pairs):
+    """Saved stage-4 fold tables and the fold count they share.
+
+    Stops unless every pair has the same number of folds and the same OOS dates,
+    and those dates match the cached prices.
+    """
+    folds = {p: pd.read_csv(ROOT / f"results/stage4_walkforward/{p}__folds.csv") for p in pairs}
+    counts = {p: len(f) for p, f in folds.items()}
+    if len(set(counts.values())) != 1 or min(counts.values()) == 0:
+        raise ValueError(f"stage-4 fold counts differ or are zero: {counts}")
+    n_folds = next(iter(counts.values()))
+    first = next(iter(pairs))
+    for p, f in folds.items():
+        dates = f[["oos_start", "oos_end"]]
+        if not dates.equals(folds[first][["oos_start", "oos_end"]]):
+            raise ValueError(f"stage-4 OOS dates differ between {first} and {p}")
+        idx = pairs[p].df.index
+        if len(idx) < TRAIN + n_folds * TEST:
+            raise ValueError(f"{p}: too few price bars for {n_folds} folds; re-run stage 4")
+        for k, (start, end) in enumerate(dates.itertuples(index=False)):
+            a = TRAIN + k * TEST
+            if (start, end) != (str(idx[a].date()), str(idx[a + TEST - 1].date())):
+                raise ValueError(f"{p} fold {k}: OOS dates do not match the prices; re-run stage 4")
+    return folds, n_folds
 
 
 def fold_pnl(close, open_, k, entry, lookback):
@@ -76,11 +102,11 @@ def pipeline(pair, opens, folds, cell=None):
     return parts
 
 
-def ratio_one(pair, opens, long_leg, short_leg):
+def ratio_one(pair, opens, long_leg, short_leg, n_folds):
     c = pair.df[long_leg] - pair.df[short_leg]
     o = opens[long_leg] - opens[short_leg]
     parts = []
-    for k in range(FOLDS):
+    for k in range(n_folds):
         tr = c.iloc[k * TEST:k * TEST + TRAIN]
         scores = []
         for e, lb in CELLS:
@@ -118,7 +144,7 @@ def gate_passes(df, legs):
 def main():
     cfg = load_config()
     pairs = load_universe(cfg, refresh=False)
-    folds = {p: pd.read_csv(ROOT / f"results/stage4_walkforward/{p}__folds.csv") for p in pairs}
+    folds, n_folds = load_folds(pairs)
     opens = {p: load_open_frame(pairs[p], cfg) for p in pairs}
     out = ROOT / "results"
     parts = {p: pipeline(pairs[p], opens[p], folds[p]) for p in pairs}
@@ -128,7 +154,7 @@ def main():
     print("harness check, GOOG/GOOGL as built:",
           {f: round(sr(comp[g][f]), 4) for f in FILLS}, "(paper 1.375 / 0.567 / 0.483)")
 
-    r1 = ratio_one(pairs[g], opens[g], "GOOGL", "GOOG")
+    r1 = ratio_one(pairs[g], opens[g], "GOOGL", "GOOG", n_folds)
     pd.Series({f: sr(r1[f]) for f in FILLS}, name="net_sharpe").to_csv(out / "review_checks_ratio1.csv")
     print("\n1. ratio fixed at 1, cell re-selected per fold:", {f: round(sr(r1[f]), 2) for f in FILLS})
 
@@ -154,7 +180,7 @@ def main():
     for mode in ("trailing_504", "expanding"):
         ok = {p: [gate_passes(pairs[p].df.iloc[(k * TEST if mode == "trailing_504" else 0):
                                                k * TEST + TRAIN][list(pairs[p].legs)], list(pairs[p].legs))
-                  for k in range(FOLDS)] for p in pairs}
+                  for k in range(n_folds)] for p in pairs}
         for f in ("same_close", "next_open"):
             w = {p: np.repeat(ok[p], TEST).astype(float) for p in pairs}
             rows.append(dict(window=mode, fill=f, passes=sum(map(sum, ok.values())), goog_passes=sum(ok[g]),
@@ -170,7 +196,7 @@ def main():
     for p in pairs:
         pos = [q for q, _ in parts[p]]
         extra = pd.Series(0.0, index=comp[p]["same_close"].index)
-        for k in range(1, FOLDS):
+        for k in range(1, n_folds):
             a, b = pos[k - 1].iloc[-1], pos[k].iloc[0]
             extra.loc[pos[k].index[0]] = (abs(a) + abs(b) - abs(b - a)) * HALF
         x = comp[p]["same_close"]
@@ -181,7 +207,7 @@ def main():
 
     c = pairs[g].df["GOOGL"] - pairs[g].df["GOOG"]
     o = opens[g]["GOOGL"] - opens[g]["GOOG"]
-    oos = pairs[g].df.index[TRAIN:TRAIN + FOLDS * TEST]
+    oos = pairs[g].df.index[TRAIN:TRAIN + n_folds * TEST]
     rows = []
     for e, lb in CELLS:
         q = generate_positions(rolling_zscore(c, lb), e, STOP).astype(float)
@@ -216,7 +242,7 @@ def main():
         b2 = np.polyfit(d["GOOG"], d["GOOGL"], 1)[0]
         print(f"   {lab}: GOOG on GOOGL {b1:.4f}, reciprocal of reverse fit {1 / b2:.4f}")
     print("   scored dates", oos[0].date(), "to", oos[-1].date(), "| unscored bars after:",
-          len(adj) - TRAIN - FOLDS * TEST)
+          len(adj) - TRAIN - n_folds * TEST)
 
 
 if __name__ == "__main__":
